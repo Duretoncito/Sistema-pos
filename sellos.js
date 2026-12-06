@@ -18,25 +18,42 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
       finally {nodo.disabled=false;}
     };
   }
-  function buscar(input,lista,seleccionar,aviso) {
+  function buscar(input,lista,seleccionar,aviso,conRecientes=false) {
     let timer,revision=0;
-    input.oninput=()=>{
+    const actualizar=()=>{
       const clave=++revision, actual=sesion, q=input.value.trim();
+      const recientes=conRecientes && !q;
+      const vigente=()=>clave===revision && actual===sesion && input.isConnected && input.oninput===actualizar;
       clearTimeout(timer);lista.replaceChildren();
-      if(q.length<2) return;
+      if (conRecientes) {
+        vistaAdmin++;
+        ficha.replaceChildren();
+        aviso.textContent="";
+      }
+      if(!recientes && q.length<2) {
+        if(conRecientes && q) lista.textContent="Escribe al menos dos caracteres para buscar.";
+        return;
+      }
       timer=setTimeout(async()=>{
+        if(!vigente()) return;
         try {
-          const filas=await rpc("buscar_clientes",{p_q:q});
-          if(clave!==revision || actual!==sesion || !input.isConnected) return;
-          if(!filas.length) lista.textContent="Sin coincidencias.";
+          const filas=recientes ? await rpc("clientes_recientes",{}) : await rpc("buscar_clientes",{p_q:q});
+          if(!vigente()) return;
+          if(!filas.length) lista.textContent=recientes ? "Todavía no hay clientes registrados." : "Sin coincidencias.";
+          else if(recientes) {
+            const titulo=document.createElement("h3");
+            titulo.textContent="Últimos clientes registrados";
+            lista.append(titulo);
+          }
           filas.forEach(c=>{
             const b=document.createElement("button");
             b.type="button";b.textContent=c.nombre+" · "+mascara(c.celular)+" · "+c.sellos+" sellos";
             accion(b,()=>seleccionar(c),aviso); lista.append(b);
           });
-        } catch(e) {if(clave===revision && actual===sesion) aviso.textContent=e.message;}
-      },220);
+        } catch(e) {if(vigente()) aviso.textContent=e.message;}
+      },recientes ? 0 : 220);
     };
+    input.oninput=actualizar;
   }
   function limpiar() {
     vista++; seleccion=null;premio=null;intento=null;
@@ -136,7 +153,8 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
     vistaAdmin++;
     ficha.replaceChildren();
     $("adminAviso").textContent = "";
-    buscar($("adminBuscar"),$("adminResultados"),c=>verFicha(c.id),$("adminAviso"));
+    $("adminBuscar").value="";
+    buscar($("adminBuscar"),$("adminResultados"),c=>verFicha(c.id),$("adminAviso"),true);
     $("adminBuscar").oninput();
   }
   async function verFicha(id) {
