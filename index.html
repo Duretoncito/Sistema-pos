@@ -82,6 +82,9 @@
   .seleccionCliente {border-left:3px solid var(--g);padding-left:10px}
   .botonHito {background:#146636;color:white}
   #fichaCliente details {margin:12px 0} #fichaCliente summary {cursor:pointer}
+  .whatsappTemporal{display:inline-block;max-width:100%}
+  .whatsappTemporal::after{content:"";display:block;height:4px;border-radius:4px;background:#22ad71;transform-origin:left;animation:tiempoWhatsApp var(--duracion) linear forwards}
+  @keyframes tiempoWhatsApp{to{transform:scaleX(0)}}
 </style>
 </head>
 <body>
@@ -302,7 +305,7 @@
   </main>
 </div>
 
-<script src="sellos.js?v=clientes-recientes"></script>
+<script src="sellos.js?v=whatsapp15"></script>
 <script>
   const SUPABASE_URL = "https://tugwensfpuagsggersvw.supabase.co";
   const SUPABASE_KEY = "sb_publishable_otmP9DN17EgBdMhcNjbhaQ_Lo6BFPDl";
@@ -544,6 +547,7 @@
     const k = b.dataset.k;
     C[k] = (C[k] || 0) + 1;
     if (!alcanza()) { if (--C[k] <= 0) delete C[k]; return say("msg", "No hay stock suficiente de ese producto."); }
+    fidelidad.ocultarWhatsApp?.();
     $("msg").textContent = "";
     pintarCarrito();
   };

@@ -82,6 +82,7 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
     });
   }
   async function seleccionar(id) {
+    ocultarWhatsApp();
     const revision=++vista;
     const c=await rpc("estado_cliente",{p_cliente:id});
     if(revision!==vista) return;
@@ -118,12 +119,25 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
     if(!intento || intento.firma!==firma) intento={firma,clave:crypto.randomUUID()};
     return db.rpc("venta_con_tarjeta",{...args,p_solicitud:intento.clave});
   }
+  let avisoTemporal=null;
+  function ocultarWhatsApp() {
+    if(!avisoTemporal) return;
+    clearTimeout(avisoTemporal.timer);
+    avisoTemporal.nodo.remove();
+    avisoTemporal=null;
+  }
   function botonWhatsApp(destino,c,mensaje,hito,rotulo) {
     const b=document.createElement("button");
     b.type="button"; b.textContent=rotulo || (hito?"Enviar por WhatsApp":"Enviar resumen (opcional)");
     if(hito) b.className="botonHito";
     destino.append(b);
     b.onclick=async()=>{
+      if(!b.isConnected || b.disabled) return;
+      if(avisoTemporal?.nodo===destino) {
+        const vencido=Date.now()>=avisoTemporal.fin;
+        ocultarWhatsApp();
+        if(vencido) return;
+      }
       window.open("https://wa.me/57"+c.celular+"?text="+encodeURIComponent(mensaje+" "+enlace(c)),"_blank","noopener,noreferrer");
       b.disabled=true;
       try{await rpc("registrar_mensaje",{p_cliente:c.id});b.textContent="WhatsApp abierto";}
@@ -131,6 +145,7 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
     };
   }
   function despuesDeVenta(r) {
+    ocultarWhatsApp();
     limpiar();
     const resumen=$("resumenTarjeta");resumen.replaceChildren();
     if(!r) return;
@@ -145,7 +160,14 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
     else if(r.completo) msg="Completaste tu tarjeta de sellos de Crisanta. Elige tu premio y muestra tu código en caja.";
     else if(primer) msg="Ya tienes tu tarjeta de sellos de Crisanta. "+progreso;
     else msg=(r.sellos_sumados?"Tu compra sumó "+r.sellos_sumados+" sello(s).":"Tu compra sumó a tu próximo sello.")+" "+progreso;
-    botonWhatsApp(resumen,c,"Hola "+nombre+". "+msg,primer||r.producto||r.completo);
+    const nodo=document.createElement("div"), duracion=15000;
+    nodo.className="whatsappTemporal";
+    resumen.append(nodo);
+    avisoTemporal={nodo,fin:Date.now()+duracion,timer:setTimeout(()=>{
+      if(avisoTemporal?.nodo===nodo) ocultarWhatsApp();
+    },duracion)};
+    nodo.style.setProperty("--duracion",duracion+"ms");
+    botonWhatsApp(nodo,c,"Hola "+nombre+". "+msg,primer||r.producto||r.completo);
   }
 
   function abrirClientes() {
@@ -169,6 +191,7 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
       ficha.innerHTML = '<div class="box"><h3>' + esc(c.nombre) + '</h3><p>' + esc(mascara(c.celular)) + '</p>' +
         '<p>' + c.sellos + ' de ' + c.total_sellos + ' sellos · ' + f(c.avance) + ' hacia el siguiente sello</p>' +
         '<p>' + (c.premio_id ? 'Premio disponible' : 'Sin premio disponible') + '</p></div>';
+      if(!c.no_mensajes) botonWhatsApp(ficha.firstElementChild,c,"Hola "+c.nombre.split(" ")[0]+", aquí tienes tu tarjeta de Crisanta.",false,"Reenviar enlace");
       return;
     }
     const aviso=$("adminAviso");
@@ -205,6 +228,6 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
   }
   return { get activa(){return activa;},get seleccion(){return seleccion;},get premio(){return premio;},
     async iniciar(){const revision=sesion;try{const ok=await rpc("sellos_habilitados",{});if(revision===sesion){activa=ok===true;limpiar();}}catch{/* Caja clásica durante instalación o pausa. */}},
-    cerrarSesion(){sesion++;vistaAdmin++;activa=false;limpiar();ficha.replaceChildren();$("adminResultados").replaceChildren();$("adminBuscar").value="";$("adminAviso").textContent="";$("resumenTarjeta").replaceChildren();},
-    cobrar,despuesDeVenta,abrirClientes,elegirCorreccion };
+    cerrarSesion(){ocultarWhatsApp();sesion++;vistaAdmin++;activa=false;limpiar();ficha.replaceChildren();$("adminResultados").replaceChildren();$("adminBuscar").value="";$("adminAviso").textContent="";$("resumenTarjeta").replaceChildren();},
+    ocultarWhatsApp,cobrar,despuesDeVenta,abrirClientes,elegirCorreccion };
 }
