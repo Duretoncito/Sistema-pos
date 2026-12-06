@@ -132,13 +132,27 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
   }
 
   function abrirClientes() {
-    if(rol()!=="admin") return;
+    if (!["admin", "caja"].includes(rol())) return;
+    vistaAdmin++;
+    ficha.replaceChildren();
+    $("adminAviso").textContent = "";
     buscar($("adminBuscar"),$("adminResultados"),c=>verFicha(c.id),$("adminAviso"));
+    $("adminBuscar").oninput();
   }
   async function verFicha(id) {
-    const revision=++vistaAdmin,c=await rpc("ficha_cliente",{p_cliente:id});
-    if(revision!==vistaAdmin || rol()!=="admin") return;
+    const perfil = rol();
+    if (!["admin", "caja"].includes(perfil)) return;
+    const revision = ++vistaAdmin;
+    ficha.replaceChildren();
+    const c = await rpc(perfil === "admin" ? "ficha_cliente" : "estado_cliente", {p_cliente:id});
+    if (revision !== vistaAdmin || rol() !== perfil) return;
     if(!c) throw new Error("Ficha inactiva");
+    if (perfil === "caja") {
+      ficha.innerHTML = '<div class="box"><h3>' + esc(c.nombre) + '</h3><p>' + esc(mascara(c.celular)) + '</p>' +
+        '<p>' + c.sellos + ' de ' + c.total_sellos + ' sellos · ' + f(c.avance) + ' hacia el siguiente sello</p>' +
+        '<p>' + (c.premio_id ? 'Premio disponible' : 'Sin premio disponible') + '</p></div>';
+      return;
+    }
     const aviso=$("adminAviso");
     ficha.innerHTML='<div class="box"><h3>'+esc(c.nombre)+'</h3><p>'+esc(c.celular)+' · '+c.sellos+' de '+c.total_sellos+' sellos · '+f(c.avance)+' de avance</p>'+
       '<p>Compras: '+f(c.total_comprado)+' · Premios entregados: '+c.premios_entregados+' · Mensajes: '+c.mensajes+'</p>'+

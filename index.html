@@ -302,7 +302,7 @@
   </main>
 </div>
 
-<script src="sellos.js"></script>
+<script src="sellos.js?v=clientes-caja"></script>
 <script>
   const SUPABASE_URL = "https://tugwensfpuagsggersvw.supabase.co";
   const SUPABASE_KEY = "sb_publishable_otmP9DN17EgBdMhcNjbhaQ_Lo6BFPDl";
@@ -395,7 +395,7 @@
   // ----- Pestañas según el rol -----
   const TABS = {
     admin: [["caja", "Caja"], ["inv", "Inventario"], ["gar", "Garantías y promociones"], ["ven", "Ventas"], ["din", "Dinero"], ["com", "Comisiones"], ["clientes", "Clientes"]],
-    caja:  [["caja", "Caja"], ["gar", "Garantías"]]
+    caja:  [["caja", "Caja"], ["gar", "Garantías"], ["clientes", "Clientes"]]
   };
   function pintarTabs() { $("tabs").innerHTML = (TABS[ROL] || []).filter(([id]) => id !== "clientes" || fidelidad.activa).map(([id, n]) => `<button class="tab" data-t="${id}">${n}</button>`).join(""); }
   $("tabs").onclick = e => { const b = e.target.closest("[data-t]"); if (b) irA(b.dataset.t); };
@@ -411,7 +411,7 @@
     if (t === "ven") { ED = {}; AN = {}; cargarVentas(); }
     if (t === "din") cargarDinero();
     if (t === "com") cargarComisiones();
-    if (t === "clientes" && fidelidad.activa && ROL === "admin") fidelidad.abrirClientes();
+    if (t === "clientes" && fidelidad.activa) fidelidad.abrirClientes();
   }
 
   // ----- Datos -----
