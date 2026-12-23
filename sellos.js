@@ -2,7 +2,7 @@
 function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
   const panel=$("panelTarjeta"), libre=$("clienteLibre"), ficha=$("fichaCliente");
   let activa=false, seleccion=null, premio=null, intento=null, sesion=0, vista=0, vistaAdmin=0;
-  const enlace=c=>"https://duretoncito.github.io/Crisanta-licores-y-vapers/?t="+encodeURIComponent(c.token);
+  const enlace=c=>"https://www.crisantatienda.online/?t="+encodeURIComponent(c.token);
   const mascara=c=>c.slice(0,3)+" *** "+c.slice(-4);
   async function rpc(nombre,args) {
     const {data,error}=await db.rpc(nombre,args);
