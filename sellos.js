@@ -155,11 +155,18 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
     detalle.textContent=c.nombre+" · +"+r.sellos_sumados+" sellos"+(r.completo?" · Tarjeta completa":"")+(r.producto?" · Premio entregado: "+r.producto:"");
     resumen.append(detalle);
     if(c.no_mensajes && !r.producto && !r.completo) return;
+    const valor=Number(c.valor_sello)||0, pesos=n=>"$"+Math.round(n).toLocaleString("es-CO"), meta=c.total_sellos;
     let msg;
-    if(r.producto) msg="Ya te entregamos tu premio: "+r.producto+". "+progreso+(r.completo?" Tienes otro premio disponible.":"");
-    else if(r.completo) msg="Completaste tu tarjeta de sellos de Crisanta. Elige tu premio y muestra tu código en caja.";
-    else if(primer) msg="Ya tienes tu tarjeta de sellos de Crisanta. "+progreso;
-    else msg=(r.sellos_sumados?"Tu compra sumó "+r.sellos_sumados+" sello(s).":"Tu compra sumó a tu próximo sello.")+" "+progreso;
+    if(r.producto) msg="Hola "+nombre+". Ya te entregamos tu premio: "+r.producto+"."+(r.completo?" Tienes otro premio disponible.":"")+
+      " Tu tarjeta sigue sumando, llevas "+c.sellos+" de "+meta+":";
+    else if(r.completo) msg="Hola "+nombre+". ¡Completaste tus "+meta+" sellos! Ya puedes reclamar un producto gratis (no incluye domicilio).\n"+
+      "Mira los premios y muestra tu código en caja:";
+    else if(primer) msg="Hola "+nombre+" 👋 Ya tienes tu tarjeta de sellos de Crisanta. Llevas "+c.sellos+" de "+meta+".\n"+
+      (valor?"Por cada "+pesos(valor)+" en compras ganas 1 sello, y al juntar "+meta+" eliges un producto gratis (no incluye domicilio).\n":"")+
+      "Mira tu tarjeta y los premios aquí:";
+    else msg="Hola "+nombre+" 👋 "+(r.sellos_sumados?"Tu compra sumó "+r.sellos_sumados+(r.sellos_sumados===1?" sello.":" sellos."):"Tu compra sumó a tu próximo sello.")+" "+progreso+"\n"+
+      (valor && c.sellos<meta?"Te faltan "+pesos(valor-Number(c.avance))+" para el próximo.\n":"")+
+      "Tu tarjeta y los premios:";
     const nodo=document.createElement("div"), duracion=15000;
     nodo.className="whatsappTemporal";
     resumen.append(nodo);
@@ -167,7 +174,7 @@ function crearTarjetaPOS({db, $, esc, f, fd, pintarCarrito, rol}) {
       if(avisoTemporal?.nodo===nodo) ocultarWhatsApp();
     },duracion)};
     nodo.style.setProperty("--duracion",duracion+"ms");
-    botonWhatsApp(nodo,c,"Hola "+nombre+". "+msg,primer||r.producto||r.completo);
+    botonWhatsApp(nodo,c,msg,primer||r.producto||r.completo);
   }
 
   function abrirClientes() {
