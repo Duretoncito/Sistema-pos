@@ -172,6 +172,28 @@
     </section>
     <section id="s-inv" class="oculto">
       <div class="box" style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0">Productos</h3>
+          <button id="npAbrir" class="pri" style="width:auto;padding:8px 16px" aria-expanded="false" aria-controls="fProd">+ Agregar producto</button>
+        </div>
+        <form id="fProd" class="oculto" style="margin-top:12px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+            <label style="flex:2;min-width:220px"><span class="lb">Nombre</span><input id="npNombre" required autocomplete="off" style="width:100%"></label>
+            <label style="min-width:160px"><span class="lb">Categoría</span><select id="npCat" style="width:100%"></select></label>
+            <label id="npNuevaL" class="oculto" style="min-width:160px"><span class="lb">Nueva categoría</span><input id="npNueva" autocomplete="off" style="width:100%"></label>
+            <label><span class="lb">Precio de venta</span><input id="npPrecio" type="number" min="0" step="1" required style="width:120px"></label>
+            <label><span class="lb">Comisión</span><input id="npCom" type="number" min="0" step="1" value="5000" required style="width:100px"></label>
+            <label><span class="lb">Avisar cuando queden</span><input id="npMin" type="number" min="0" step="1" value="3" required style="width:90px"></label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px">
+            <label><span class="lb">Cantidad inicial (opcional)</span><input id="npCant" type="number" min="0" step="1" style="width:160px"></label>
+            <label><span class="lb">Costo por unidad</span><input id="npCosto" type="number" min="0" step="1" style="width:130px"></label>
+            <button id="npGuardar" class="pri" style="width:auto;height:38px;padding:0 18px">Guardar producto</button>
+          </div>
+        </form>
+        <p class="msg" id="npM" role="status"></p>
+      </div>
+      <div class="box" style="margin-bottom:14px">
         <h3>Entrada de mercancía</h3>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
           <label style="flex:2;min-width:200px"><span class="lb">Producto</span><select id="eP" style="width:100%"></select></label>
@@ -189,7 +211,7 @@
           <h3 style="margin:0">Stock actual</h3><select id="iC"></select>
         </div>
         <div class="scroll"><table>
-          <thead><tr><th>Producto</th><th>Costo prom.</th><th>Precio</th><th>Comisión</th><th>Stock</th></tr></thead>
+          <thead><tr><th>Producto</th><th>Costo prom.</th><th>Precio</th><th>Comisión</th><th>Stock</th><th></th></tr></thead>
           <tbody id="iT"></tbody>
         </table></div>
         <p class="mu" id="iV" style="font-size:13px;margin:10px 0 0"></p>
@@ -435,7 +457,8 @@
       if (!adm) p.stock = p.nivel === "agotado" ? 0 : p.nivel === "pocos" ? p.stock_minimo : 9999;
       return { ...p, costo: costos[p.id] || 0 };
     }).sort((a, b) => rank(a.categoria) - rank(b.categoria) || a.nombre.localeCompare(b.nombre, "es"));
-    COMBOS = r[1].data;
+    // Si un combo lleva un producto borrado, no se muestra (vuelve si se agrega otra vez)
+    COMBOS = r[1].data.filter(c => c.combo_items.every(i => PRODS.some(p => p.id === i.producto_id)));
   }
   async function cargarVendedores() {
     const { data, error } = await db.from("vendedores").select("*").eq("activo", true).order("nombre");
@@ -445,7 +468,7 @@
   }
   function pintarSelects() {
     const opts = PRODS.map(p => `<option value="${p.id}">${esc(p.nombre)}</option>`).join("");
-    ["eP", "gDev", "gEnt", "gDan"].forEach(id => { const v = $(id).value; $(id).innerHTML = opts; if (v) $(id).value = v; });
+    ["eP", "gDev", "gEnt", "gDan"].forEach(id => { const v = $(id).value; $(id).innerHTML = opts; if (v && prod(+v)) $(id).value = v; });
   }
 
   // ----- Caja -----
@@ -480,6 +503,7 @@
   function pintarCaja() {
     Object.keys(C).forEach(k => { const [t, id] = k.split("-"); if (!(t === "p" ? prod(+id) : combo(+id))) delete C[k]; });
     const cs = ["Todos", ...new Set(PRODS.map(p => p.categoria)), ...(COMBOS.length ? [PROMO] : [])];
+    if (!cs.includes(cat)) cat = "Todos";
     $("cats").innerHTML = cs.map(c => `<button class="cat${c === cat ? " on" : ""}" data-c="${esc(c)}">${c === PROMO ? "🔥 " : ""}${esc(c)}</button>`).join("");
     const q = norm($("q").value.trim());
     let h = "";
@@ -620,14 +644,97 @@
     $("iC").value = cs.includes(ic) ? ic : "Todas";
     const L = PRODS.filter(p => $("iC").value === "Todas" || p.categoria === $("iC").value);
     $("iT").innerHTML = L.map(p => `<tr><td>${esc(p.nombre)}</td><td>${f(p.costo)}</td><td>${f(p.precio)}</td><td>${f(p.comision)}</td>
-      <td>${p.stock <= 0 ? '<span class="pill">Agotado</span>' : p.stock + (p.stock <= p.stock_minimo ? ' <span class="pill">pedir</span>' : "")}</td></tr>`).join("");
+      <td>${p.stock <= 0 ? '<span class="pill">Agotado</span>' : p.stock + (p.stock <= p.stock_minimo ? ' <span class="pill">pedir</span>' : "")}</td>
+      <td style="text-align:right"><button class="x" data-borrar="${p.id}" style="color:var(--r)">Borrar</button></td></tr>`).join("");
     $("iV").textContent = "Valor del inventario a costo: " + f(L.reduce((a, p) => a + p.costo * p.stock, 0));
+    pintarCategorias();
   }
+
+  // ----- Agregar y borrar productos (dueños) -----
+  const NUEVA = "__nueva";
+  function pintarCategorias() {
+    const v = $("npCat").value;
+    const cs = [...new Set([...ORDEN, ...PRODS.map(p => p.categoria)])];
+    $("npCat").innerHTML = '<option value="">Elegir</option>' + cs.map(c => `<option>${esc(c)}</option>`).join("") + `<option value="${NUEVA}">+ Nueva categoría</option>`;
+    if (v === NUEVA || cs.includes(v)) $("npCat").value = v;
+    $("npNuevaL").classList.toggle("oculto", $("npCat").value !== NUEVA);
+  }
+  $("npAbrir").onclick = () => {
+    const cerrado = $("fProd").classList.toggle("oculto");
+    $("npAbrir").textContent = cerrado ? "+ Agregar producto" : "Cerrar";
+    $("npAbrir").setAttribute("aria-expanded", String(!cerrado));
+    $("npM").textContent = "";
+    if (!cerrado) $("npNombre").focus();
+  };
+  $("npCat").onchange = () => { $("npNuevaL").classList.toggle("oculto", $("npCat").value !== NUEVA); $("npM").textContent = ""; };
+  async function refrescarProductos() {
+    await cargarCatalogo(); pintarCaja(); pintarSelects();
+    $("eK").value = ""; pintarInv();
+  }
+  $("fProd").onsubmit = async e => {
+    e.preventDefault();
+    const nombre = $("npNombre").value.trim().replace(/\s+/g, " ");
+    let categoria = $("npCat").value === NUEVA ? $("npNueva").value.trim() : $("npCat").value;
+    const precio = Number($("npPrecio").value), comision = Number($("npCom").value), minimo = Number($("npMin").value);
+    const cant = Number($("npCant").value), costo = Number($("npCosto").value), hayCosto = $("npCosto").value !== "";
+    if (!nombre) return say("npM", "Escribe el nombre del producto.");
+    if (!categoria) return say("npM", "Elige la categoría.");
+    if ([norm(PROMO), "todos"].includes(norm(categoria))) return say("npM", "Ese nombre de categoría está reservado. Usa otro.");
+    // Evita crear "vapers" y "Vapers" como dos categorías distintas
+    categoria = [...ORDEN, ...PRODS.map(p => p.categoria)].find(c => norm(c) === norm(categoria)) || categoria;
+    if ($("npPrecio").value === "" || !(precio >= 0)) return say("npM", "Escribe el precio de venta.");
+    if (!(comision >= 0)) return say("npM", "Revisa la comisión.");
+    if (!Number.isInteger(minimo) || minimo < 0) return say("npM", "El aviso de stock debe ser un número entero.");
+    if (!Number.isInteger(cant) || cant < 0) return say("npM", "La cantidad inicial debe ser un número entero.");
+    if (cant > 0 && (!hayCosto || costo < 0)) return say("npM", "Escribe el costo por unidad de la cantidad inicial.");
+    if (!cant && hayCosto) return say("npM", "Escribe la cantidad inicial o deja el costo vacío.");
+
+    $("npGuardar").disabled = true; say("npM", "Guardando…", true);
+    try {
+      const todos = await db.from("productos").select("id, nombre, activo, stock");
+      if (todos.error) return say("npM", limpiar(todos.error.message));
+      const igual = todos.data.filter(p => norm(p.nombre.trim()) === norm(nombre));
+      if (igual.some(p => p.activo)) return say("npM", "Ya existe un producto con ese nombre.");
+      const datos = { nombre, categoria, precio, comision, stock_minimo: minimo, activo: true };
+      const antes = igual[0];   // si se había borrado, se recupera en vez de duplicarlo
+      const r = antes
+        ? await db.from("productos").update(datos).eq("id", antes.id).select("id").single()
+        : await db.from("productos").insert(datos).select("id").single();
+      if (r.error) return say("npM", limpiar(r.error.message));
+      let fallo = null;
+      if (cant > 0) fallo = (await db.rpc("registrar_entrada", { p_producto: r.data.id, p_cantidad: cant, p_costo: costo })).error;
+      $("fProd").reset(); $("npNuevaL").classList.add("oculto");
+      await refrescarProductos();
+      if (fallo) return say("npM", `${nombre} quedó guardado, pero sin la cantidad inicial (${limpiar(fallo.message)}). Regístrala en Entrada de mercancía.`);
+      say("npM", antes
+        ? `${nombre} se recuperó. Tenía ${antes.stock} und${cant ? ` y entraron ${cant} más` : ""}.`
+        : `${nombre} agregado${cant ? ` con ${cant} und` : " sin stock"}.`, true);
+    } catch (error) {
+      say("npM", limpiar(error.message || String(error)));
+    } finally {
+      $("npGuardar").disabled = false;
+    }
+  };
+  $("iT").onclick = async e => {
+    const b = e.target.closest("[data-borrar]"); if (!b) return;
+    const p = prod(+b.dataset.borrar); if (!p) return;
+    const combos = COMBOS.filter(c => c.combo_items.some(i => i.producto_id === p.id));
+    const aviso = [`¿Borrar "${p.nombre}"?`, "Deja de aparecer en la caja y el inventario. Las ventas anteriores se conservan."];
+    if (p.stock > 0) aviso.push(`Ojo: todavía tiene ${p.stock} und en stock.`);
+    if (combos.length) aviso.push("También se ocultan estos combos: " + combos.map(c => c.nombre).join(", "));
+    if (!confirm(aviso.join("\n\n"))) return;
+    b.disabled = true;
+    const { error } = await db.from("productos").update({ activo: false }).eq("id", p.id).select("id").single();
+    if (error) { b.disabled = false; return alert(limpiar(error.message)); }
+    await refrescarProductos();
+    say("npM", `${p.nombre} borrado.`, true);
+  };
   $("eP").onchange = () => { ponerCosto(); $("eM").textContent = ""; };
   $("iC").onchange = pintarInv;
   $("eG").onchange = () => { $("eKl").classList.toggle("oculto", $("eG").checked); $("eM").textContent = ""; };
   $("eB").onclick = async () => {
     const id = +$("eP").value, q = parseInt($("eQ").value, 10), k = Number($("eK").value), g = $("eG").checked;
+    if (!prod(id)) return say("eM", "Elige un producto.");
     if (!q || q < 1) return say("eM", "Escribe una cantidad mayor que cero.");
     if (!g && ($("eK").value === "" || k < 0)) return say("eM", "Escribe el costo por unidad.");
     const antes = prod(id).costo;
